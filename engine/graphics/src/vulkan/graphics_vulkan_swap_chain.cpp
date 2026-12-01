@@ -95,6 +95,11 @@ namespace dmGraphics
         }
     }
 
+    void SwapChain::WaitForLastPresent(VkDevice device)
+    {
+        dmGraphics::WaitForLastPresent(device, m_WaitForPresent, m_SwapChain, m_LastPresentId);
+    }
+
     VkResult SwapChain::Advance(VkDevice vk_device, VkSemaphore vk_image_available)
     {
         uint32_t image_ix;
