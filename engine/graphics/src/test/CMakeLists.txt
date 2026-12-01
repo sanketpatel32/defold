@@ -41,7 +41,7 @@ if(WITH_VULKAN AND TARGET graphics_vulkan AND NOT CMAKE_CROSSCOMPILING AND TARGE
   target_include_directories(test_vulkan_buffer_reuse PRIVATE "${GRAPHICS_SRC_DIR}" "${GRAPHICS_PROTO_ROOT}" "${_reuse_generated}")
   defold_target_link_libraries(test_vulkan_buffer_reuse "${TARGET_PLATFORM}" testmain ddf dlib profile_null graphics_vulkan graphics_transcoder_null)
   defold_target_link_platform(test_vulkan_buffer_reuse "${TARGET_PLATFORM}" SCOPE PRIVATE)
-  defold_target_link_glfw(test_vulkan_buffer_reuse "${TARGET_PLATFORM}" SCOPE PRIVATE)
+
   defold_target_link_graphics(test_vulkan_buffer_reuse "${TARGET_PLATFORM}" SCOPE PRIVATE)
   defold_target_link_socket(test_vulkan_buffer_reuse "${TARGET_PLATFORM}" PRIVATE)
   defold_register_test_target(test_vulkan_buffer_reuse OFF)
@@ -153,7 +153,7 @@ defold_register_test_target(test_transcoder ON "${GRAPHICS_TEST_SRC_DIR}")
 # Installed dlib archives need their TLS backend when linking the native window tests.
 set(_window_test_libraries testmain ddf dlib profile_null "$<$<NOT:$<TARGET_EXISTS:dlib>>:dmbedtls>")
 
-if(TARGET graphics AND (TARGET_PLATFORM_OS STREQUAL "macos" OR TARGET_PLATFORM STREQUAL "x86_64-win32"))
+if(TARGET graphics AND (TARGET_PLATFORM_OS STREQUAL "macos" OR TARGET_PLATFORM_OS STREQUAL "linux" OR TARGET_PLATFORM STREQUAL "x86_64-win32"))
   defold_add_executable(test_graphics_opengl_close "${GRAPHICS_TEST_SRC_DIR}/test_graphics_opengl_close.cpp")
   target_include_directories(test_graphics_opengl_close PRIVATE "${GRAPHICS_SRC_DIR}" "${GRAPHICS_PROTO_ROOT}")
   defold_target_link_libraries(test_graphics_opengl_close "${TARGET_PLATFORM}"
@@ -180,7 +180,7 @@ if(TARGET graphics_dx12 AND TARGET_PLATFORM STREQUAL "x86_64-win32")
   defold_target_link_libraries(test_graphics_dx12 "${TARGET_PLATFORM}"
     ${_window_test_libraries} graphics_dx12 graphics_transcoder_null)
   defold_target_link_platform(test_graphics_dx12 "${TARGET_PLATFORM}" SCOPE PRIVATE)
-  defold_target_link_glfw(test_graphics_dx12 "${TARGET_PLATFORM}" SCOPE PRIVATE)
+
   target_link_libraries(test_graphics_dx12 PRIVATE d3d12 dxgi d3dcompiler shaderc_dxcompiler)
   shaderc_stage_dxc(test_graphics_dx12)
   defold_target_link_socket(test_graphics_dx12 "${TARGET_PLATFORM}" PRIVATE)
@@ -188,8 +188,8 @@ if(TARGET graphics_dx12 AND TARGET_PLATFORM STREQUAL "x86_64-win32")
   defold_register_test_target(test_graphics_dx12 ${DEFOLD_RUN_DX12_TESTS})
 endif()
 
-# Real Windows windows and swap chains, with independent targets for each adapter.
-if(TARGET_PLATFORM STREQUAL "x86_64-win32")
+# Real windows and swap chains, with independent targets for each adapter.
+if(TARGET_PLATFORM STREQUAL "x86_64-win32" OR TARGET_PLATFORM_OS STREQUAL "linux")
   option(DEFOLD_RUN_WINDOW_RESIZE_TESTS "Run window-backed DX12/Vulkan resize tests in run_tests" OFF)
   foreach(_resize_backend dx12 vulkan)
     if(TARGET graphics_${_resize_backend})
@@ -199,6 +199,12 @@ if(TARGET_PLATFORM STREQUAL "x86_64-win32")
       if(_resize_backend STREQUAL "dx12")
         target_compile_definitions(${_resize_target} PRIVATE DM_TEST_WINDOW_DX12=1)
         target_link_libraries(${_resize_target} PRIVATE d3d12 dxgi d3dcompiler)
+      elseif(TARGET_PLATFORM_OS STREQUAL "linux")
+        add_library(test_linux_native_handles OBJECT "${GRAPHICS_TEST_SRC_DIR}/test_linux_native_handles.cpp")
+        target_include_directories(test_linux_native_handles PRIVATE "${DEFOLD_DMSDK_INCLUDE_DIR}")
+        add_dependencies(test_linux_native_handles graphics_dmsdk_sdk_headers)
+        target_sources(${_resize_target} PRIVATE $<TARGET_OBJECTS:test_linux_native_handles>)
+        target_link_libraries(${_resize_target} PRIVATE vulkan)
       else()
         target_link_libraries(${_resize_target} PRIVATE vulkan-1)
       endif()
@@ -242,7 +248,6 @@ if(TARGET graphics_webgpu AND
     defold_target_link_libraries(${_webgpu_test} "${TARGET_PLATFORM}"
       testmain ddf dlib profile_null graphics_webgpu graphics_transcoder_null)
     defold_target_link_platform(${_webgpu_test} "${TARGET_PLATFORM}" SCOPE PRIVATE)
-    defold_target_link_glfw(${_webgpu_test} "${TARGET_PLATFORM}" SCOPE PRIVATE)
     defold_target_link_socket(${_webgpu_test} "${TARGET_PLATFORM}" PRIVATE)
     if(TARGET_PLATFORM STREQUAL "wasm-web" AND _webgpu_test STREQUAL "test_graphics_webgpu_textures")
       target_link_options(${_webgpu_test} PRIVATE -sUSE_WEBGPU=1)
